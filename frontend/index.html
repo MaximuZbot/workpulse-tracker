@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WorkPulse - Personal Activity, Tab & Call Tracker</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+            surface: {
+              800: '#1e293b',
+              850: '#172033',
+              900: '#0f172a',
+              950: '#090d16'
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- TOP HEADER & LIVE STATUS BAR -->
+  <header class="bg-surface-900 border-b border-slate-800 sticky top-0 z-40 backdrop-blur-md bg-opacity-95">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        
+        <!-- App Title & Live Pulse -->
+        <div class="flex items-center space-x-4">
+          <div class="flex items-center space-x-2">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+              <i data-lucide="activity" class="w-6 h-6 text-white"></i>
+            </div>
+            <div>
+              <div class="flex items-center space-x-2">
+                <span class="font-bold text-lg text-white tracking-tight">WorkPulse</span>
+                <span class="px-2 py-0.5 text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                  LIVE
+                </span>
+              </div>
+              <p class="text-xs text-slate-400">Activity, Tab & Call Verification Tracker</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Current Focus / Why Am I Doing What Bar -->
+        <div class="flex-1 max-w-xl mx-0 md:mx-4">
+          <div class="relative flex items-center">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+              <i data-lucide="crosshair" class="w-4 h-4 text-indigo-400"></i>
+            </div>
+            <input type="text" id="focusInput" 
+              placeholder="What are you working on right now? (e.g. Drafting client proposal)"
+              class="w-full pl-9 pr-24 py-2 bg-surface-850 border border-slate-700/80 rounded-xl text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all shadow-inner">
+            <button id="saveFocusBtn" class="absolute right-1 px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-colors shadow">
+              Set Focus
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons (Call, Task Timer, Hide Tracker) & Date Selector -->
+        <div class="flex items-center flex-wrap gap-2">
+          <!-- Dedicated Task Timer Button (e.g. Ad Post, Graphic Design) -->
+          <button id="taskToggleBtn" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-lg transition-all duration-200 bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/25">
+            <i data-lucide="target" class="w-4 h-4"></i>
+            <span id="taskToggleText">Start Task</span>
+          </button>
+
+          <!-- Prominent Call Toggle Button -->
+          <button id="callToggleBtn" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-lg transition-all duration-200 bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25">
+            <i data-lucide="phone-call" class="w-4 h-4"></i>
+            <span id="callToggleText">Start Call</span>
+          </button>
+
+          <!-- Hide Tracker to Background Button -->
+          <button id="hideAppBtn" class="px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 bg-surface-850 hover:bg-surface-800 text-slate-300 hover:text-white border border-slate-700/80 transition shadow-sm" title="Minimize WorkPulse so it continues tracking silently in background">
+            <i data-lucide="eye-off" class="w-3.5 h-3.5 text-slate-400"></i>
+            <span class="hidden sm:inline">Hide Tracker</span>
+          </button>
+
+          <!-- Date Selector -->
+          <div class="flex items-center bg-surface-850 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-300">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 mr-1.5"></i>
+            <input type="date" id="datePicker" class="bg-transparent text-slate-200 text-xs focus:outline-none cursor-pointer">
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Realtime Live Sensor Ticker -->
+      <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-2">
+        <div class="flex items-center space-x-3 overflow-hidden flex-wrap">
+          <!-- Active App -->
+          <div class="flex items-center space-x-1.5">
+            <span class="text-slate-500">Active App:</span>
+            <span id="liveAppName" class="font-medium text-indigo-300 bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-800/50">Detecting...</span>
+          </div>
+
+          <!-- Antigravity Status & Folder -->
+          <div id="liveAntigravityContainer" class="hidden flex items-center space-x-1.5">
+            <span class="px-2 py-0.5 font-bold text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/40 rounded flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-ping"></span>
+              ⚡ ON ANTIGRAVITY
+            </span>
+            <span id="liveFolderBadge" class="text-slate-300 font-mono text-[11px] bg-surface-850 px-2 py-0.5 rounded border border-slate-700/80">
+              📁 Desktop
+            </span>
+          </div>
+
+          <!-- Chrome Tab & URL -->
+          <div id="liveTabContainer" class="hidden flex items-center space-x-1.5 truncate max-w-md">
+            <span class="text-slate-500">Tab:</span>
+            <span id="liveTabTitle" class="font-medium text-sky-300 truncate bg-sky-950/60 px-2 py-0.5 rounded border border-sky-800/50">...</span>
+          </div>
+
+          <!-- Chrome Open Tabs Count Badge -->
+          <div id="liveOpenTabsBadge" class="hidden flex items-center space-x-1 bg-sky-950/40 border border-sky-800/40 px-2 py-0.5 rounded text-[11px] text-sky-300 cursor-pointer" title="Click to view open tabs">
+            <i data-lucide="layers" class="w-3 h-3 text-sky-400"></i>
+            <span id="liveOpenTabsCount">0 open tabs</span>
+          </div>
+
+          <!-- Category -->
+          <div class="flex items-center space-x-1.5">
+            <span class="text-slate-500">Category:</span>
+            <span id="liveCategory" class="text-slate-300 font-medium bg-slate-800 px-2 py-0.5 rounded">General</span>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+          <!-- Active Task Banner -->
+          <div id="liveTaskBanner" class="hidden flex items-center space-x-1.5 text-amber-300 font-semibold text-xs bg-amber-950/60 border border-amber-800/60 px-2.5 py-0.5 rounded-lg animate-pulse">
+            <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span id="liveTaskTimer">TASK: 00:00</span>
+          </div>
+
+          <div class="flex items-center space-x-1">
+            <span class="text-slate-500">Idle Status:</span>
+            <span id="liveIdleBadge" class="text-emerald-400 font-medium">Active (0s idle)</span>
+          </div>
+          <div id="liveCallBanner" class="hidden flex items-center space-x-2 text-rose-400 font-semibold animate-pulse">
+            <i data-lucide="phone-forwarded" class="w-3.5 h-3.5"></i>
+            <span id="liveCallTimer">CALL ACTIVE: 00:00</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <div class="bg-surface-900/60 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <nav class="flex space-x-1 sm:space-x-4 py-2">
+        <button data-tab="tab-dashboard" class="tab-btn active px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 text-indigo-400 bg-indigo-500/10 border border-indigo-500/20">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          Dashboard & KPIs
+        </button>
+        <button data-tab="tab-timeline" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-surface-800 transition">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+          Timeline & Activity Editor
+        </button>
+        <button data-tab="tab-calls" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-surface-800 transition">
+          <i data-lucide="phone" class="w-4 h-4"></i>
+          Call Logs & Reasons
+          <span id="callCountBadge" class="bg-indigo-600/40 text-indigo-300 text-[10px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+        </button>
+        <button data-tab="tab-proof" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 text-slate-400 hover:text-slate-200 hover:bg-surface-800 transition">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          Proof of Work Report
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- TAB 1: DASHBOARD & KPIS -->
+    <div id="tab-dashboard" class="tab-pane space-y-6">
+      
+      <!-- Top Metrics Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <!-- Active Work Time -->
+        <div class="bg-surface-900 border border-slate-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group">
+          <div class="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full blur-xl group-hover:bg-indigo-500/10 transition"></div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Total Work Time</span>
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+              <i data-lucide="briefcase" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3 flex items-baseline space-x-2">
+            <span id="metricWorkTime" class="text-3xl font-bold text-white tracking-tight">0m</span>
+            <span class="text-xs text-emerald-400 font-medium">Logged today</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Apps + active calls combined</p>
+        </div>
+
+        <!-- In-Call Time -->
+        <div class="bg-surface-900 border border-slate-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group">
+          <div class="absolute top-0 right-0 w-24 h-24 bg-rose-500/5 rounded-full blur-xl group-hover:bg-rose-500/10 transition"></div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Time On Calls</span>
+            <div class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center">
+              <i data-lucide="phone-call" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3 flex items-baseline space-x-2">
+            <span id="metricCallTime" class="text-3xl font-bold text-rose-300 tracking-tight">0m</span>
+            <span id="metricCallCount" class="text-xs text-rose-400 font-medium">0 calls</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Meetings & client discussions</p>
+        </div>
+
+        <!-- Breaks & Idle Time -->
+        <div class="bg-surface-900 border border-slate-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group">
+          <div class="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-xl group-hover:bg-amber-500/10 transition"></div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Idle / Breaks</span>
+            <div class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+              <i data-lucide="coffee" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3 flex items-baseline space-x-2">
+            <span id="metricIdleTime" class="text-3xl font-bold text-amber-300 tracking-tight">0m</span>
+            <span class="text-xs text-slate-400 font-medium">Away</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Screen locked or hands off</p>
+        </div>
+
+        <!-- Focus & Productivity Score -->
+        <div class="bg-surface-900 border border-slate-800 rounded-2xl p-5 shadow-sm relative overflow-hidden group">
+          <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-xl group-hover:bg-emerald-500/10 transition"></div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Productivity Ratio</span>
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+              <i data-lucide="trending-up" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="mt-3 flex items-baseline space-x-2">
+            <span id="metricProductivityScore" class="text-3xl font-bold text-emerald-400 tracking-tight">100%</span>
+            <span class="text-xs text-slate-400 font-medium">Work vs Idle</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Active time proof ratio</p>
+        </div>
+
+      </div>
+
+      <!-- Charts Section: Software Usage & Chrome Tabs -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Software Breakdown Card -->
+        <div class="bg-surface-900 border border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-bold text-slate-100 flex items-center gap-2">
+                <i data-lucide="monitor" class="w-4 h-4 text-indigo-400"></i>
+                Software Usage Breakdown
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Which programs you spent time working in</p>
+            </div>
+          </div>
+          <div class="h-64 relative flex items-center justify-center">
+            <canvas id="appsChart"></canvas>
+            <div id="noAppsMsg" class="hidden text-xs text-slate-500 text-center">No software activity recorded yet today.</div>
+          </div>
+          <div id="appsList" class="mt-4 space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Chrome Tabs & Sites Breakdown Card -->
+        <div class="bg-surface-900 border border-slate-800 rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-bold text-slate-100 flex items-center gap-2">
+                <i data-lucide="globe" class="w-4 h-4 text-sky-400"></i>
+                Chrome Tabs & Sites Time Spent
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">Time spent on web research, docs, and platforms</p>
+            </div>
+          </div>
+          <div class="h-64 relative flex items-center justify-center">
+            <canvas id="tabsChart"></canvas>
+            <div id="noTabsMsg" class="hidden text-xs text-slate-500 text-center">No browser tab activity recorded yet today.</div>
+          </div>
+          <div id="tabsList" class="mt-4 space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+        </div>
+
+      </div>
+
+      <!-- Hourly Productivity Timeline Bar Chart -->
+      <div class="bg-surface-900 border border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="font-bold text-slate-100 flex items-center gap-2">
+              <i data-lucide="bar-chart-2" class="w-4 h-4 text-violet-400"></i>
+              Hourly Work Distribution (00:00 - 23:00)
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Minutes worked per hour throughout the day</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 bg-indigo-500 rounded-sm"></span> Work</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 bg-rose-500 rounded-sm"></span> Calls</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 bg-slate-700 rounded-sm"></span> Idle</span>
+          </div>
+        </div>
+        <div class="h-56 relative">
+          <canvas id="hourlyChart"></canvas>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAB 2: TIMELINE & ACTIVITY EDITOR -->
+    <div id="tab-timeline" class="tab-pane hidden space-y-6">
+      
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-surface-900 border border-slate-800 rounded-2xl p-4">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="list-filter" class="w-4 h-4 text-indigo-400"></i>
+            Daily Activity Stream & Retroactive Editor
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Click any activity block to edit its purpose ("why"), notes, category, or adjust timestamps.</p>
+        </div>
+        <button id="addManualBtn" class="px-3.5 py-2 bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 flex items-center gap-1.5 shadow transition">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-400"></i>
+          Log Manual Offline Work
+        </button>
+      </div>
+
+      <!-- Timeline List -->
+      <div id="timelineContainer" class="space-y-3">
+        <!-- Rendered by app.js -->
+        <div class="text-center py-12 text-slate-500 text-xs">Loading activity timeline...</div>
+      </div>
+
+    </div>
+
+    <!-- TAB 3: CALL LOGS & REASONS -->
+    <div id="tab-calls" class="tab-pane hidden space-y-6">
+      
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-surface-900 border border-slate-800 rounded-2xl p-4">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="phone-outgoing" class="w-4 h-4 text-rose-400"></i>
+            Calls & Meeting Logs
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Document why you made each call, client/colleague name, and key discussion outcomes.</p>
+        </div>
+        <button id="addCallManualBtn" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Add Past / Manual Call
+        </button>
+      </div>
+
+      <!-- Calls Grid / List -->
+      <div id="callsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Rendered by app.js -->
+        <div class="col-span-2 text-center py-12 text-slate-500 text-xs">Loading calls...</div>
+      </div>
+
+    </div>
+
+    <!-- TAB 4: PROOF OF WORK REPORT -->
+    <div id="tab-proof" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-surface-900 border border-slate-800 rounded-2xl p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-800">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="file-check-2" class="w-5 h-5 text-emerald-400"></i>
+              Daily Proof of Work & Standup Summary
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">Ready-to-share verification summary for managers, clients, or team standups.</p>
+          </div>
+          <div class="flex items-center flex-wrap gap-2.5">
+            <button id="refreshReportBtn" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-lg shadow-emerald-600/20 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4" id="refreshIcon"></i>
+              <span>Refresh Report Now</span>
+            </button>
+            <span id="reportRefreshedBadge" class="text-[11px] text-slate-400 font-mono hidden sm:inline">Live Sync</span>
+            <button id="copyStandupBtn" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              Copy Standup
+            </button>
+            <button onclick="window.print()" class="px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 flex items-center gap-1.5 transition">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              Print / PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Rendered Report Card -->
+        <div class="mt-6 bg-surface-950 border border-slate-800 rounded-xl p-6 font-mono text-xs text-slate-300 leading-relaxed whitespace-pre-wrap select-all" id="reportPreview">
+          Generating proof-of-work report...
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- MODAL: EDIT ACTIVITY -->
+  <div id="editActivityModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="edit-3" class="w-4 h-4 text-indigo-400"></i>
+          Edit Activity Details
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="editActId">
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Software / Window</label>
+        <div id="editActAppLabel" class="text-xs text-indigo-300 bg-surface-850 p-2.5 rounded-lg border border-slate-800 font-mono"></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Category</label>
+        <select id="editActCategory" class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+          <option value="Development">Development</option>
+          <option value="Browsing & Research">Browsing & Research</option>
+          <option value="Calls & Meetings">Calls & Meetings</option>
+          <option value="Communication">Communication</option>
+          <option value="Productivity & Notes">Productivity & Notes</option>
+          <option value="Office & Data">Office & Data</option>
+          <option value="Documentation">Documentation</option>
+          <option value="Design">Design</option>
+          <option value="Files & System">Files & System</option>
+          <option value="Break / Idle">Break / Idle</option>
+          <option value="General">General</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Why am I doing this? (Focus / Task Intent)</label>
+        <input type="text" id="editActWhy" placeholder="e.g. Researching client competitors, Fixing navbar bug"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Notes / Description</label>
+        <textarea id="editActNotes" rows="3" placeholder="Additional details or findings..."
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"></textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+        <button id="deleteActBtn" class="px-3 py-2 text-rose-400 hover:bg-rose-500/10 rounded-lg text-xs font-medium transition flex items-center gap-1">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          Delete Block
+        </button>
+        <div class="flex space-x-2">
+          <button class="modal-close px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+          <button id="saveActBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT CALL -->
+  <div id="editCallModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="phone" class="w-4 h-4 text-rose-400"></i>
+          Edit Call Information
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="editCallId">
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Contact / Client / Colleague</label>
+          <input type="text" id="editCallContact" placeholder="e.g. Acme Corp / Alex"
+            class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Platform</label>
+          <select id="editCallPlatform" class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="Phone">Phone</option>
+            <option value="Zoom">Zoom</option>
+            <option value="Google Meet">Google Meet</option>
+            <option value="Microsoft Teams">Microsoft Teams</option>
+            <option value="Slack Huddle">Slack Huddle</option>
+            <option value="WhatsApp">WhatsApp</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Why I made the call (Purpose / Reason)</label>
+        <input type="text" id="editCallReason" placeholder="e.g. Clarify project scope, Q3 review"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Key Discussion Notes</label>
+        <textarea id="editCallNotes" rows="2" placeholder="Main topics discussed..."
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Outcome & Next Steps</label>
+        <input type="text" id="editCallOutcome" placeholder="e.g. Agreed to deliver v1 by Friday"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+        <button id="deleteCallBtn" class="px-3 py-2 text-rose-400 hover:bg-rose-500/10 rounded-lg text-xs font-medium transition flex items-center gap-1">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          Delete Call
+        </button>
+        <div class="flex space-x-2">
+          <button class="modal-close px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+          <button id="saveCallBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow">Save Call</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: START CALL POPUP -->
+  <div id="startCallModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="phone-call" class="w-4 h-4 text-emerald-400"></i>
+          Start Call Tracking
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Who are you calling? (Client / Colleague)</label>
+        <input type="text" id="startCallContact" placeholder="e.g. Sarah / Product Team"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Platform</label>
+        <select id="startCallPlatform" class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+          <option value="Phone">Phone</option>
+          <option value="Zoom">Zoom</option>
+          <option value="Google Meet">Google Meet</option>
+          <option value="Microsoft Teams">Microsoft Teams</option>
+          <option value="Slack Huddle">Slack Huddle</option>
+          <option value="WhatsApp">WhatsApp</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Reason for call (Why are you calling?)</label>
+        <input type="text" id="startCallReason" placeholder="e.g. Review design feedback, contract discussion"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+        <button class="modal-close px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+        <button id="confirmStartCallBtn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow">
+          Start Call Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: END CALL POPUP -->
+  <div id="endCallModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="phone-off" class="w-4 h-4 text-rose-400"></i>
+          Wrap Up Call
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-200 mb-1">
+          Remarks after Call (Discussion Notes & Agreements)
+          <span class="text-rose-400 font-bold">*Recorded in daily reports</span>
+        </label>
+        <textarea id="endCallNotes" rows="3" placeholder="Enter key remarks: What was discussed? What did the client or colleague ask for? Next steps..."
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-rose-500"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Key Outcome / Result</label>
+        <input type="text" id="endCallOutcome" placeholder="e.g. Approved ad design, sent revised quote"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-rose-500">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Reason for Call (Verify or Update)</label>
+        <input type="text" id="endCallReason" placeholder="Why the call took place"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-rose-500">
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+        <button class="modal-close px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+        <button id="confirmEndCallBtn" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold shadow">
+          End Call & Save Remarks
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: START TASK (e.g. Ad Post, Graphic Design, Content) -->
+  <div id="startTaskModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="target" class="w-4 h-4 text-amber-400"></i>
+          Start Dedicated Task Timer
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Quick Preset Selector -->
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1.5">Quick Presets</label>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button type="button" class="task-preset-btn p-2 rounded-lg bg-surface-850 hover:bg-surface-800 border border-slate-700 text-left text-slate-200 font-medium transition flex items-center gap-1.5" data-title="Working on Ad Post" data-cat="Ad Post & Content">
+            <span>🎨</span> <span class="truncate">Working on Ad Post</span>
+          </button>
+          <button type="button" class="task-preset-btn p-2 rounded-lg bg-surface-850 hover:bg-surface-800 border border-slate-700 text-left text-slate-200 font-medium transition flex items-center gap-1.5" data-title="Writing Ad Copy & Hooks" data-cat="Ad Post & Content">
+            <span>✍️</span> <span class="truncate">Ad Copy & Hooks</span>
+          </button>
+          <button type="button" class="task-preset-btn p-2 rounded-lg bg-surface-850 hover:bg-surface-800 border border-slate-700 text-left text-slate-200 font-medium transition flex items-center gap-1.5" data-title="Graphic Design & Creatives" data-cat="Design">
+            <span>🖌️</span> <span class="truncate">Graphic Design</span>
+          </button>
+          <button type="button" class="task-preset-btn p-2 rounded-lg bg-surface-850 hover:bg-surface-800 border border-slate-700 text-left text-slate-200 font-medium transition flex items-center gap-1.5" data-title="Client Research & Strategy" data-cat="Browsing & Research">
+            <span>🔍</span> <span class="truncate">Research & Strategy</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Task Title / What are you working on?</label>
+        <input type="text" id="startTaskTitle" placeholder="e.g. Working on Facebook & IG Ad Post"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-medium">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Category</label>
+          <select id="startTaskCategory" class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="Ad Post & Content">Ad Post & Content</option>
+            <option value="Design">Design</option>
+            <option value="Content Writing">Content Writing</option>
+            <option value="Antigravity AI Development">Antigravity Development</option>
+            <option value="Development">Development</option>
+            <option value="Browsing & Research">Browsing & Research</option>
+            <option value="General">General</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Deliverable / File (Optional)</label>
+          <input type="text" id="startTaskLink" placeholder="e.g. canva.com, ad_v1.png"
+            class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Goal / Initial Notes</label>
+        <textarea id="startTaskRemarks" rows="2" placeholder="e.g. Designing 3 variations for weekend promotional campaign..."
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"></textarea>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+        <button class="modal-close px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+        <button id="confirmStartTaskBtn" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold shadow">
+          Start Task Timer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: END / COMPLETE TASK -->
+  <div id="endTaskModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+          Complete & Log Task Deliverable
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-3 bg-surface-850 border border-slate-800 rounded-xl">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">Task Title:</span>
+          <span id="endTaskTitleLabel" class="font-bold text-slate-100">Ad Post</span>
+        </div>
+        <div class="flex items-center justify-between text-xs mt-1">
+          <span class="text-slate-400">Active Duration:</span>
+          <span id="endTaskDurationLabel" class="font-mono text-amber-400 font-bold">00:00</span>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-200 mb-1">
+          Deliverable Remarks (What did you create / achieve?)
+          <span class="text-amber-400 font-bold">*Recorded in proof report</span>
+        </label>
+        <textarea id="endTaskRemarks" rows="3" placeholder="e.g. Created 3 carousel graphic variations, finalized promotional copy, exported high-res PNGs"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Deliverable Link / File Location (Optional)</label>
+        <input type="text" id="endTaskLink" placeholder="e.g. https://www.canva.com/design/... or final_ad.png"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+        <button class="modal-close px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+        <button id="confirmEndTaskBtn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold shadow">
+          Complete & Save Deliverable
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD MANUAL TIME -->
+  <div id="manualModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-400"></i>
+          Log Manual Offline Work
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Task / Activity Title</label>
+        <input type="text" id="manualTitle" placeholder="e.g. In-person architecture whiteboard session"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Start Time</label>
+          <input type="time" id="manualStartTime" class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">End Time</label>
+          <input type="time" id="manualEndTime" class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Why am I doing this? (Purpose)</label>
+        <input type="text" id="manualWhy" placeholder="e.g. Planning Q4 roadmap"
+          class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Category</label>
+        <select id="manualCategory" class="w-full bg-surface-850 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+          <option value="Productivity & Notes">Productivity & Notes</option>
+          <option value="Calls & Meetings">In-Person Meeting</option>
+          <option value="Development">Development</option>
+          <option value="Browsing & Research">Research</option>
+          <option value="General">General</option>
+        </select>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+        <button class="modal-close px-3 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+        <button id="saveManualBtn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold shadow">Add Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ALL OPEN CHROME TABS -->
+  <div id="openTabsModal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm hidden">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="layers" class="w-4 h-4 text-sky-400"></i>
+          Currently Opened Chrome Tabs & Active URL
+        </h3>
+        <button class="modal-close text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">Active Omnibox URL</label>
+        <div id="modalActiveUrl" class="text-xs text-sky-300 bg-surface-850 p-2.5 rounded-lg border border-slate-800 font-mono break-all">
+          No URL detected
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-400 mb-1">All Open Tabs in Chrome Window</label>
+        <div id="modalOpenTabsList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <!-- Rendered by app.js -->
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-3 border-t border-slate-800">
+        <button class="modal-close px-4 py-2 bg-surface-800 hover:bg-surface-700 text-slate-300 rounded-lg text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-surface-850 border border-indigo-500/50 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg">Updated successfully</span>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
