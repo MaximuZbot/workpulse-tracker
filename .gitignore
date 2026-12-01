@@ -1,0 +1,14 @@
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+dist/
+build/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+WorkPulse_Release/
+*.zip
+.env
+.DS_Store
+Thumbs.db
